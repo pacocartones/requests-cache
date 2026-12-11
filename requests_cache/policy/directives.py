@@ -67,11 +67,7 @@ class CacheDirectives(RichMixin):
 def _split_kv_directive(directive: str):
     """Split a cache directive into a `(key, value)` pair, or `(key, True)` if value-only"""
     directive = directive.strip().lower()
-    if '=' not in directive:
-        return directive, True
-    # An argument may use token or quoted-string syntax (RFC 9111, 5.2)
-    key, value = directive.split('=', 1)
-    return key, value.strip('"')
+    return directive.split('=', 1) if '=' in directive else (directive, True)
 
 
 def set_request_headers(
