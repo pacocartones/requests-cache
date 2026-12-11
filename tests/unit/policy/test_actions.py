@@ -743,3 +743,32 @@ def test_ignored_headers(directive):
     assert actions.expire_after == 1
     assert actions.skip_read is False
     assert actions.skip_write is False
+
+
+@pytest.mark.parametrize(
+    'cache_control, expected_expiration',
+    [
+        ('max-age="60"', 60),
+        ('public, max-age="60"', 60),
+        ('max-age="0"', 0),
+    ],
+)
+def test_update_from_response__quoted_max_age(cache_control, expected_expiration):
+    """A directive argument may use quoted-string syntax (RFC 9111, section 5.2)"""
+    actions = CacheActions.from_request('key', BASIC_REQUEST, CacheSettings(cache_control=True))
+    actions.update_from_response(create_mock_response(headers={'Cache-Control': cache_control}))
+
+    assert actions.expire_after == expected_expiration
+    assert actions.skip_write is (expected_expiration == EXPIRE_IMMEDIATELY)
+
+
+@pytest.mark.parametrize('max_stale, usable', [(5, False), (15, True)])
+def test_is_usable__quoted_max_stale(max_stale, usable):
+    """A quoted max-stale value is read like its token form"""
+    request = Request(
+        url='https://img.site.com/base/img.jpg',
+        headers={'Cache-Control': f'max-stale="{max_stale}"'},
+    )
+    actions = CacheActions.from_request('key', request)
+    cached_response = CachedResponse(expires=utcnow() - timedelta(seconds=10))
+    assert actions.is_usable(cached_response) is usable
