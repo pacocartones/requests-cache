@@ -115,7 +115,7 @@ class SQLiteCache(BaseCache):
         # For any remaining conditions, use base implementation
         if kwargs:
             with self.responses._lock:
-                super().delete(**kwargs)
+                return super().delete(**kwargs)
         else:
             self._prune_redirects()
 
