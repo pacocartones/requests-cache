@@ -395,6 +395,20 @@ class TestSQLiteCache(BaseCacheTest):
             session.cache.delete('key_1', 'key_2', vacuum=False)
             mock_vacuum.assert_not_called()
 
+    @pytest.mark.parametrize(
+        'kwargs', [{'urls': ['https://example.com/1']}, {'older_than': timedelta(seconds=-1)}]
+    )
+    def test_delete__vacuum_with_other_conditions(self, kwargs):
+        """Vacuum should also be used after delete with conditions handled by BaseCache"""
+        session = self.init_session()
+        response = CachedResponse(status_code=200, url='https://example.com/1')
+        response.request = CachedRequest(method='GET', url='https://example.com/1')
+        session.cache.save_response(response, cache_key='key_1')
+
+        with patch.object(SQLiteDict, 'vacuum') as mock_vacuum:
+            session.cache.delete(**kwargs)
+            mock_vacuum.assert_called_once()
+
     def test_vacuum__frees_disk_space(self):
         """vacuum() should reclaim disk space after bulk deletion (regression test for #1156)"""
         session = self.init_session()
