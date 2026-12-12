@@ -213,6 +213,28 @@ def test_update_from_cached_response__force_revalidate(cache_control, response_h
         assert actions._validation_headers == {'If-None-Match': ETAG}
 
 
+@pytest.mark.parametrize('expires_offset, expect_revalidate', [(60, False), (-60, True)])
+def test_update_from_cached_response__must_revalidate(expires_offset, expect_revalidate):
+    """With cache_control=True, must-revalidate in a cached response should only force
+    revalidation once the response is stale (RFC 9111, 5.2.2.2)
+    """
+    actions = CacheActions.from_request(
+        'key',
+        request=Request(url='https://img.site.com/base/img.jpg', headers={}),
+        settings=CacheSettings(cache_control=True),
+    )
+    cached_response = CachedResponse(
+        headers={'ETag': ETAG, 'Cache-Control': 'max-age=300,must-revalidate'},
+        expires=utcnow() + timedelta(seconds=expires_offset),
+    )
+
+    actions.update_from_cached_response(cached_response)
+
+    assert actions.resend_request is expect_revalidate
+    expected_headers = {'If-None-Match': ETAG} if expect_revalidate else {}
+    assert actions._validation_headers == expected_headers
+
+
 def test_update_from_cached_response__no_revalidation():
     """Conditional request headers should NOT be added if the cached response is not expired and
     revalidation is otherwise not requested"""
