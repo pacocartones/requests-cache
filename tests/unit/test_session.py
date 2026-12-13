@@ -1456,6 +1456,43 @@ def test_request_only_if_cached__prepared_request(mock_session):
         response.raise_for_status()
 
 
+@pytest.mark.parametrize(
+    'cache_control, expire_after, expected_requests',
+    [
+        # A fresh response is reused
+        ('max-age=300,must-revalidate', NEVER_EXPIRE, 1),
+        ('private,must-revalidate', 3600, 1),
+        # A response with no expiration can't become stale, so it is always revalidated
+        ('private,must-revalidate', NEVER_EXPIRE, 3),
+        ('s-maxage=60,must-revalidate', NEVER_EXPIRE, 3),
+        ('max-age=300,immutable,must-revalidate', NEVER_EXPIRE, 3),
+        # max-age=0 is always revalidated, even if a 304 response sets a later expiration
+        ('max-age=0,must-revalidate', NEVER_EXPIRE, 3),
+        ('max-age=0,must-revalidate', 3600, 3),
+    ],
+)
+def test_revalidation__must_revalidate(
+    mock_session, cache_control, expire_after, expected_requests
+):
+    """With cache_control=True, a response with must-revalidate should be reused only while fresh"""
+    url = f'{MOCKED_URL}/must-revalidate'
+    mock_session.settings.cache_control = True
+    mock_session.settings.expire_after = expire_after
+    mock_session.mock_adapter.register_uri(
+        'GET',
+        url,
+        [
+            {'text': 'content', 'headers': {'ETag': 'original', 'Cache-Control': cache_control}},
+            {'status_code': 304},
+        ],
+    )
+
+    responses = [mock_session.get(url) for _ in range(3)]
+
+    assert mock_session.mock_adapter.call_count == expected_requests
+    assert all(r.text == 'content' for r in responses)
+
+
 def test_revalidation__skip_update(mock_session):
     """After a revalidation request, the response should not be updated in the cache if expiration
     and headers are unchanged.
