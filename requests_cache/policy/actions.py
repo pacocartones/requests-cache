@@ -358,11 +358,7 @@ class CacheActions(RichMixin):
         )
         # must-revalidate applies once the response is stale (RFC 9111, 5.2.2.2). A response with no
         # expiration never becomes stale, so revalidate it on every use, the same as max-age=0
-        must_revalidate = directives.must_revalidate and (
-            cached_response.expires is None
-            or cached_response.is_expired
-            or directives.max_age == EXPIRE_IMMEDIATELY
-        )
+        must_revalidate = directives.must_revalidate and cached_response.expires is None
         # These conditions only apply if cache_control=True
         cc_revalidate = self._settings.cache_control and (directives.no_cache or must_revalidate)
 
